@@ -4,7 +4,7 @@ from typing import List, Dict, Any
 from app.services.room_classifier import classify_room
 from app.services.object_detection import detect_property_objects
 from app.services.quality_service import quality_score
-from app.services.clip_service import generate_tags
+from app.services.blip_service import generate_tags
 from app.services.groq_service import GroqService
 
 class AutomationPipeline:
@@ -42,6 +42,8 @@ class AutomationPipeline:
     @staticmethod
     def _extract_features(objects: List[str], room_type: str) -> List[str]:
         features = []
+        clean_room = (room_type or "").lower().strip()
+
         mapping = {
             "bed": "bedroom",
             "sofa": "living area",
@@ -53,12 +55,19 @@ class AutomationPipeline:
             "toilet": "sanitized washroom"
         }
         for obj in objects:
-            if obj in mapping:
+            if obj == "dining table":
+                if clean_room in ["study room", "study", "office", "bedroom", "classroom"]:
+                    features.append("study desk")
+                else:
+                    features.append("dining area")
+            elif obj in mapping:
                 features.append(mapping[obj])
         
         # Room specific features
-        if room_type == "kitchen" and "sink" in objects:
+        if clean_room == "kitchen" and "sink" in objects:
             features.append("fully functional kitchen")
+        elif clean_room in ["study room", "study", "office"] and any(o in objects for o in ["laptop", "chair", "keyboard"]):
+            features.append("workspace setup")
         
         return list(set(features))
 

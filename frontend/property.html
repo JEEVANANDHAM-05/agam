@@ -140,13 +140,25 @@
             });
 
             const marketFeatures = (p.tags || []).slice(0, 5);
+            const sellerName = p.seller_name || 'Seller';
+            const sellerInitials = sellerName.substring(0, 2).toUpperCase();
+
+            // Build property specs
+            const specsItems = [
+                p.bhk       ? { icon: 'bed-double',   label: 'BHK',         value: `${p.bhk} BHK` } : null,
+                p.sqft      ? { icon: 'maximize-2',   label: 'Area',        value: `${p.sqft} sqft` } : null,
+                p.furnishing ? { icon: 'sofa',          label: 'Type',        value: p.furnishing } : null,
+                p.quality_score != null ? { icon: 'star', label: 'AI Score', value: `${p.quality_score.toFixed(1)} / 10` } : null,
+                p.room_type ? { icon: 'layout',        label: 'Cover Room',  value: p.room_type.replace(/_/g, ' ') } : null,
+                p.ai_verified ? { icon: 'shield-check', label: 'Verified',   value: 'AI Verified' } : null,
+            ].filter(Boolean);
 
             container.innerHTML = `
             <!-- AI Tour Header -->
             <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
                 <div>
                     <h1 class="text-3xl font-black tracking-tight flex items-center gap-3">
-                        <i data-lucide="sparkles" class="w-7 h-7 text-[#008b9c]"></i> AI Organized Tour
+                        <i data-lucide="sparkles" class="w-7 h-7 text-[#008b9c]"></i> ${p.title || 'AI Organized Tour'}
                     </h1>
                     <p class="text-gray-500 font-medium mt-1">Photos automatically categorized and scored for quality.</p>
                 </div>
@@ -169,13 +181,34 @@
                 ${renderGallery(p.gallery || [], p.image)}
             </div>
 
+            <!-- Property Specs Bar -->
+            <div class="bg-white rounded-[2.5rem] border border-gray-100 shadow-sm px-10 py-7 mt-8 mb-4">
+                <div class="flex flex-wrap gap-8 items-center justify-between">
+                    <div class="text-center">
+                        <p class="text-2xl font-black text-[#008b9c]">${p.price || '—'}</p>
+                        <p class="text-xs font-bold text-gray-400 uppercase tracking-wider mt-1">Price</p>
+                    </div>
+                    ${specsItems.map(s => `
+                    <div class="flex flex-col items-center text-center">
+                        <div class="w-10 h-10 rounded-2xl bg-teal-50 flex items-center justify-center text-[#008b9c] mb-2">
+                            <i data-lucide="${s.icon}" class="w-5 h-5"></i>
+                        </div>
+                        <p class="text-sm font-bold text-gray-900 capitalize">${s.value}</p>
+                        <p class="text-[10px] font-bold text-gray-400 uppercase tracking-wider">${s.label}</p>
+                    </div>`).join('')}
+                    <a href="buyer.html" class="flex items-center gap-2 text-sm font-bold text-[#008b9c] hover:text-[#007483] transition-colors">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Search
+                    </a>
+                </div>
+            </div>
+
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 mt-12">
                 <div class="lg:col-span-8 space-y-8">
                     <!-- About Section -->
                     <div class="bg-white p-10 rounded-[2.5rem] border border-gray-100 shadow-sm">
                         <h2 class="text-2xl font-black mb-6">About this Property</h2>
                         <p class="text-gray-600 leading-relaxed font-medium">
-                            This premium property in <b>${p.location}</b> offers a unique living experience verified by Agam AI. 
+                            This premium property in <b>${p.location || '—'}</b> offers a unique living experience verified by Agam AI. 
                             Featuring high-quality spaces professionally categorized to ensure you see the home exactly as it is. 
                             Perfect for those looking for a modern, high-quality residence in a well-established neighborhood.
                         </p>
@@ -195,7 +228,40 @@
                             `}
                         </div>
                     </div>
+
+                    <!-- Phase 6: AI Due-Diligence & Inspection Report Card -->
+                    <div class="bg-white p-10 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-6">
+                        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-gray-100 pb-6">
+                            <div>
+                                <h2 class="text-2xl font-black flex items-center gap-3">
+                                    <i data-lucide="file-check-2" class="w-7 h-7 text-[#008b9c]"></i> AI Due-Diligence Analysis
+                                </h2>
+                                <p class="text-gray-500 font-medium text-sm mt-1">Cross-references inspection reports with photo quality data to surface hidden risks.</p>
+                            </div>
+                            <button onclick="document.getElementById('docUploadInput').click()" class="bg-teal-50 text-[#008b9c] border border-teal-200 hover:bg-teal-100 px-5 py-3 rounded-2xl text-xs font-bold flex items-center gap-2 transition-all shadow-sm">
+                                <i data-lucide="upload" class="w-4 h-4"></i> Upload Inspection PDF
+                            </button>
+                            <input id="docUploadInput" type="file" accept=".pdf,.doc,.docx" class="hidden" onchange="handleDocUpload(event, ${p.id})">
+                        </div>
+
+                        <!-- Due-Diligence Synthesis Report Container -->
+                        <div id="dueDiligenceContainer">
+                            <div class="text-center py-6 text-gray-400 font-medium text-sm">
+                                <i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto mb-2 text-[#008b9c]"></i>
+                                Running AI due-diligence synthesis...
+                            </div>
+                        </div>
+
+                        <!-- Disclaimer -->
+                        <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/60 flex items-start gap-3">
+                            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                            <p class="text-xs text-amber-800 font-semibold leading-relaxed">
+                                <b>Legal Disclaimer:</b> Agam AI Due-Diligence analysis is generated by automated machine learning models for informational guidance only. It is not a substitute for a licensed professional inspection or certified appraisal.
+                            </p>
+                        </div>
+                    </div>
                 </div>
+
 
                 <div class="lg:col-span-4">
                     <!-- Contact Seller Sidebar -->
@@ -203,18 +269,18 @@
                         <div class="bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-sm">
                             <h2 class="text-xl font-black mb-8">Contact Seller</h2>
                             <div class="flex items-center gap-4 mb-8 p-4 bg-gray-50 rounded-3xl">
-                                <div class="w-14 h-14 bg-[#008b9c] rounded-2xl flex items-center justify-center text-white font-black text-xl">S</div>
+                                <div class="w-14 h-14 bg-[#008b9c] rounded-2xl flex items-center justify-center text-white font-black text-xl">${sellerInitials}</div>
                                 <div>
-                                    <p class="font-black text-gray-900 text-lg">Suresh Kumar</p>
-                                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Prime Space Realty</p>
+                                    <p class="font-black text-gray-900 text-lg capitalize">${sellerName}</p>
+                                    <p class="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Verified Seller</p>
                                 </div>
                             </div>
                             <div class="space-y-4">
                                 <button onclick="alert('Phone: +91 98765 43210')" class="w-full bg-[#008b9c] text-white py-4 rounded-2xl font-black flex items-center justify-center gap-3 hover:bg-[#007483] transition-all shadow-xl shadow-teal-500/10">
                                     <i data-lucide="phone" class="w-5 h-5"></i> View Phone Number
                                 </button>
-                                <button onclick="alert('Messenger opened!')" class="w-full bg-white text-[#008b9c] py-4 rounded-2xl font-black border-2 border-[#008b9c] flex items-center justify-center gap-3 hover:bg-teal-50 transition-all">
-                                    <i data-lucide="mail" class="w-5 h-5"></i> Send Message
+                                <button onclick="openMessageModal(${p.id}, '${sellerName}')" class="w-full bg-white text-[#008b9c] py-4 rounded-2xl font-black border-2 border-[#008b9c] flex items-center justify-center gap-3 hover:bg-teal-50 transition-all">
+                                    <i data-lucide="mail" class="w-5 h-5"></i> Send Direct Message
                                 </button>
                             </div>
                         </div>
@@ -227,10 +293,110 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Real Buyer-Seller Messaging Modal -->
+            <div id="messageModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+                <div class="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh] animate-in fade-in zoom-in-95">
+                    <!-- Modal Header -->
+                    <div class="p-6 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 bg-[#008b9c] rounded-xl flex items-center justify-center text-white font-bold text-sm">
+                                <i data-lucide="message-square" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-gray-900">Message Seller</h3>
+                                <p id="modalSellerName" class="text-xs text-gray-500 font-medium">Contacting seller</p>
+                            </div>
+                        </div>
+                        <button onclick="closeMessageModal()" class="p-2 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100">
+                            <i data-lucide="x" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+
+                    <!-- Messages List -->
+                    <div id="modalMessageList" class="p-6 overflow-y-auto flex-1 space-y-4 bg-slate-50/50 min-h-[250px]">
+                        <p class="text-center text-gray-400 text-sm py-8 font-medium">Loading messages...</p>
+                    </div>
+
+                    <!-- Send Form -->
+                    <div class="p-4 border-t border-gray-100 bg-white">
+                        <form onsubmit="handleSendDirectMessage(event, ${p.id})" class="flex gap-2">
+                            <input id="modalMsgInput" type="text" placeholder="Ask about price, availability, site visit..." required
+                                class="flex-1 bg-gray-50 border border-gray-200 px-4 py-3 rounded-xl text-sm focus:outline-none focus:border-[#008b9c] font-medium">
+                            <button type="submit" class="bg-[#008b9c] text-white px-5 py-3 rounded-xl font-bold text-sm hover:bg-[#007483] transition-colors flex items-center gap-2 shrink-0">
+                                <span>Send</span> <i data-lucide="send" class="w-4 h-4"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
             `;
 
             lucide.createIcons();
+            loadDueDiligence(p.id);
         }
+
+
+        let _activePropId = null;
+
+        async function openMessageModal(propId, sellerName) {
+            const token = localStorage.getItem('agam_token');
+            if (!token) {
+                alert('Please login to message the seller.');
+                window.location.href = 'login.html';
+                return;
+            }
+            _activePropId = propId;
+            document.getElementById('modalSellerName').textContent = 'Contacting ' + sellerName;
+            document.getElementById('messageModal').classList.remove('hidden');
+            loadDirectMessages(propId);
+        }
+
+        function closeMessageModal() {
+            document.getElementById('messageModal').classList.add('hidden');
+        }
+
+        async function loadDirectMessages(propId) {
+            const list = document.getElementById('modalMessageList');
+            try {
+                const data = await getPropertyMessages(propId);
+                if (!data.messages || data.messages.length === 0) {
+                    list.innerHTML = `<div class="text-center text-gray-400 text-sm py-8 font-medium">No messages yet. Send a message to start the conversation!</div>`;
+                    return;
+                }
+                list.innerHTML = data.messages.map(m => `
+                    <div class="flex flex-col ${m.is_me ? 'items-end' : 'items-start'}">
+                        <div class="${m.is_me ? 'bg-[#008b9c] text-white rounded-tr-none' : 'bg-white text-gray-800 border border-gray-100 rounded-tl-none'} p-3.5 rounded-2xl max-w-[85%] text-sm font-medium shadow-sm leading-relaxed">
+                            ${escapeHtml(m.body)}
+                        </div>
+                        <span class="text-[10px] text-gray-400 font-bold mt-1 px-1">${m.sender_name} · ${m.created_at ? new Date(m.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : 'Just now'}</span>
+                    </div>
+                `).join('');
+                list.scrollTop = list.scrollHeight;
+            } catch (err) {
+                list.innerHTML = `<div class="text-center text-red-500 text-sm py-4 font-bold">Failed to load messages: ${err.message}</div>`;
+            }
+        }
+
+        async function handleSendDirectMessage(e, propId) {
+            e.preventDefault();
+            const input = document.getElementById('modalMsgInput');
+            const body = input.value.trim();
+            if (!body) return;
+
+            input.value = '';
+            try {
+                await sendMessage({ property_id: propId, body: body });
+                loadDirectMessages(propId);
+            } catch (err) {
+                alert('Failed to send: ' + err.message);
+            }
+        }
+
+        function escapeHtml(text) {
+            return String(text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+
 
         window.filterGallery = (room) => {
             const btns = document.querySelectorAll('.filter-btn');
@@ -254,16 +420,131 @@
             lucide.createIcons();
         };
 
-        async function handleReport(id) {
-            if (confirm("Are you sure you want to report this listing for review?")) {
-                try {
-                    await reportProperty(id);
-                    alert("Thank you for your report. Our AI and moderation team will review it shortly.");
-                } catch (err) {
-                    alert("Report failed: " + err.message);
-                }
+        async function loadDueDiligence(propId) {
+            const container = document.getElementById('dueDiligenceContainer');
+            if (!container) return;
+
+            const token = localStorage.getItem('agam_token');
+            if (!token) {
+                container.innerHTML = `
+                    <div class="text-center py-6 text-gray-500 font-medium text-sm">
+                        <i data-lucide="lock" class="w-6 h-6 text-gray-400 mx-auto mb-2"></i>
+                        <a href="login.html" class="text-[#008b9c] font-bold hover:underline">Log in</a> to view AI Due-Diligence analysis & attach inspection PDFs.
+                    </div>`;
+                lucide.createIcons();
+                return;
+            }
+
+            try {
+                const data = await getDueDiligenceSynthesis(propId);
+                renderDueDiligenceReport(data);
+            } catch (err) {
+                container.innerHTML = `<div class="text-center text-red-500 font-bold text-sm py-4">Failed to load due-diligence report: ${err.message}</div>`;
             }
         }
+
+        function renderDueDiligenceReport(data) {
+            const container = document.getElementById('dueDiligenceContainer');
+            if (!container) return;
+
+            const synth = data.synthesis || {};
+            const risk = synth.risk_assessment || 'Low Risk';
+            const score = synth.overall_score || 8.0;
+            const verdict = synth.verdict || 'Property in good condition.';
+            const points = synth.negotiation_leverage_points || [];
+
+            const riskBadgeClass = risk.includes('High') 
+                ? 'bg-red-50 text-red-600 border-red-200' 
+                : risk.includes('Moderate') 
+                    ? 'bg-amber-50 text-amber-600 border-amber-200' 
+                    : 'bg-green-50 text-green-600 border-green-200';
+
+            container.innerHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                    <div class="bg-gray-50 p-5 rounded-2xl border border-gray-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-teal-50 text-[#008b9c] flex items-center justify-center font-black text-xl">${score}</div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">AI Condition Index</p>
+                            <p class="text-sm font-black text-gray-900 mt-0.5">${score >= 8 ? 'High Confidence' : 'Fair Condition'}</p>
+                        </div>
+                    </div>
+                    <div class="bg-gray-50 p-5 rounded-2xl border border-gray-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center">
+                            <i data-lucide="shield" class="w-6 h-6 text-[#008b9c]"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Risk Level</p>
+                            <span class="inline-block border px-2.5 py-0.5 rounded-full text-xs font-bold ${riskBadgeClass} mt-0.5">${risk}</span>
+                        </div>
+                    </div>
+                    <div class="bg-gray-50 p-5 rounded-2xl border border-gray-100 flex items-center gap-4">
+                        <div class="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center">
+                            <i data-lucide="file-text" class="w-6 h-6 text-[#008b9c]"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Attached Documents</p>
+                            <p class="text-sm font-black text-gray-900 mt-0.5">${data.document_count || 0} PDF File(s)</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="p-5 bg-teal-50/50 rounded-2xl border border-teal-100">
+                        <h4 class="font-black text-gray-900 text-sm mb-1 flex items-center gap-2">
+                            <i data-lucide="check-circle" class="w-4 h-4 text-[#008b9c]"></i> AI Verdict & Alignment
+                        </h4>
+                        <p class="text-xs text-gray-600 font-medium leading-relaxed">${verdict} ${synth.photo_vs_document_alignment || ''}</p>
+                    </div>
+
+                    ${points.length > 0 ? `
+                    <div class="p-5 bg-gray-50 rounded-2xl border border-gray-100">
+                        <h4 class="font-black text-gray-900 text-sm mb-3 flex items-center gap-2">
+                            <i data-lucide="trending-up" class="w-4 h-4 text-[#008b9c]"></i> Buyer Negotiation Leverage Points
+                        </h4>
+                        <ul class="space-y-2">
+                            ${points.map(pt => `
+                                <li class="flex items-start gap-2.5 text-xs text-gray-700 font-medium">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-[#008b9c] mt-1 shrink-0"></div>
+                                    <span>${escapeHtml(pt)}</span>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    </div>` : ''}
+                </div>
+            `;
+
+            lucide.createIcons();
+        }
+
+        async function handleDocUpload(e, propId) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const token = localStorage.getItem('agam_token');
+            if (!token) {
+                alert('Please login to upload inspection documents.');
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const container = document.getElementById('dueDiligenceContainer');
+            container.innerHTML = `<div class="text-center py-6 text-[#008b9c] font-bold text-sm"><i data-lucide="loader-2" class="w-6 h-6 animate-spin mx-auto mb-2"></i> Uploading document & running AI analysis...</div>`;
+            lucide.createIcons();
+
+            try {
+                // 1. Upload Document
+                const uploadRes = await uploadDocument(file, propId, "inspection_report");
+                // 2. Trigger AI Extraction Analysis
+                await analyzeDocument(uploadRes.id);
+                // 3. Reload Synthesis Report
+                await loadDueDiligence(propId);
+                alert("Inspection PDF uploaded & analyzed successfully!");
+            } catch (err) {
+                alert("Document upload failed: " + err.message);
+                loadDueDiligence(propId);
+            }
+        }
+
 
         initProperty();
     </script>

@@ -1,4 +1,32 @@
-
-# Python virtual environment
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
 .venv/
+env/
+venv/
+.env
 
+# Database & Storage
+*.db
+*.sqlite3
+backend/agam.db
+backend/faiss_index.bin
+backend/faiss_index_meta.json
+backend/uploads/*
+!backend/uploads/.gitkeep
+backend/secure_docs/*
+!backend/secure_docs/.gitkeep
+
+# Model weights
+*.pt
+yolov8n.pt
+
+# OS & Temp
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+*.jpeg
+*.jpg
+!frontend/**

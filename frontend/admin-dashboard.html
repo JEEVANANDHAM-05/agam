@@ -48,6 +48,12 @@
                     <p class="text-xs text-green-500 font-semibold mt-3 bg-green-50 inline-block px-2 py-1 rounded-md">+12% this week</p>
                 </div>
                 <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
+                    <div class="w-10 h-10 rounded-xl bg-teal-50 text-[#008b9c] flex items-center justify-center mb-4"><i data-lucide="home" class="w-5 h-5"></i></div>
+                    <h3 id="totalProperties" class="text-3xl font-extrabold text-gray-900 mb-1">...</h3>
+                    <p class="text-sm font-bold text-gray-500">Total Properties</p>
+                    <p class="text-xs text-teal-500 font-semibold mt-3 bg-teal-50 inline-block px-2 py-1 rounded-md">Active listings</p>
+                </div>
+                <div class="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
                     <div class="w-10 h-10 rounded-xl bg-teal-50 text-[#008b9c] flex items-center justify-center mb-4"><i data-lucide="brain-circuit" class="w-5 h-5"></i></div>
                     <h3 id="imagesProcessed" class="text-3xl font-extrabold text-gray-900 mb-1">...</h3>
                     <p class="text-sm font-bold text-gray-500">Images Processed</p>
@@ -87,15 +93,25 @@
     <script>
         lucide.createIcons();
 
+        // Admin auth guard
+        (function() {
+            const token = localStorage.getItem('agam_token');
+            const role  = localStorage.getItem('agam_role');
+            if (!token) { window.location.href = 'login.html'; return; }
+            if (role === 'buyer')  { window.location.href = 'buyer.html'; return; }
+            if (role === 'seller') { window.location.href = 'seller-dashboard.html'; return; }
+        })();
+
         async function initDashboard() {
             await loadProfile();
             
             try {
                 // Load Stats
                 const stats = await getAdminStats();
-                document.getElementById('totalUsers').textContent = stats.total_users;
-                document.getElementById('imagesProcessed').textContent = stats.images_processed;
-                document.getElementById('aiAccuracy').textContent = stats.ai_accuracy;
+                document.getElementById('totalUsers').textContent       = stats.total_users;
+                document.getElementById('totalProperties').textContent  = stats.total_properties;
+                document.getElementById('imagesProcessed').textContent  = stats.images_processed;
+                document.getElementById('aiAccuracy').textContent       = stats.ai_accuracy;
                 
                 // Load Moderation Items (mini-list)
                 const queue = await getModerationQueue();

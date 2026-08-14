@@ -41,7 +41,6 @@
                 </button>
             </div>
         </div>
-
     </aside>
 
     <!-- Main -->
@@ -85,10 +84,10 @@
                     <div id="publishBox" class="bg-white p-6 rounded-2xl border border-gray-100 shadow-[0_8px_30px_rgb(0,0,0,0.06)] hidden">
                         <h3 class="font-bold text-lg mb-2">Ready for Publish</h3>
                         <p id="publishMsg" class="text-sm text-gray-500 mb-6 font-medium">AI analysis complete. Review results and publish your listing.</p>
-                        <a href="seller-dashboard.html"
+                        <button id="publishBtn" type="button"
                             class="w-full bg-[#0f172a] text-white px-6 py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-colors shadow-lg">
-                            Save & Publish Listing <i data-lucide="arrow-right" class="w-4 h-4"></i>
-                        </a>
+                            Save &amp; Publish Listing <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
                     </div>
                 </div>
 
@@ -123,6 +122,15 @@
 
     <script src="js/api.js"></script>
     <script>
+        // --- Auth guard: only sellers allowed ---
+        (function() {
+            const token = localStorage.getItem('agam_token');
+            const role  = localStorage.getItem('agam_role');
+            if (!token) { window.location.href = 'login.html'; return; }
+            if (role === 'admin') { window.location.href = 'admin-dashboard.html'; return; }
+            if (role === 'buyer') { window.location.href = 'buyer.html'; return; }
+        })();
+
         lucide.createIcons();
         loadProfile();
 
@@ -132,17 +140,18 @@
             analysisResults = JSON.parse(sessionStorage.getItem('pendingAnalysisResults') || '[]');
         } catch (e) { analysisResults = []; }
 
-        const propTitle    = sessionStorage.getItem('propTitle')    || 'New Listing';
-        const propLocation = sessionStorage.getItem('propLocation') || '';
-        const propPrice    = sessionStorage.getItem('propPrice')    || '';
-        const propBhk      = sessionStorage.getItem('propBhk')      || '';
+        const propTitle        = sessionStorage.getItem('propTitle')        || 'New Listing';
+        const propLocation     = sessionStorage.getItem('propLocation')     || '';
+        const propPrice        = sessionStorage.getItem('propPrice')        || '';
+        const propBhk          = sessionStorage.getItem('propBhk')          || '';
         const propApartmentType = sessionStorage.getItem('propApartmentType') || '';
+        const propSqft         = sessionStorage.getItem('propSqft')         || '';
 
         if (propTitle) document.getElementById('listingBadge').textContent = propTitle;
 
-        const queueEl     = document.getElementById('imageQueue');
-        const queueCount  = document.getElementById('queueCount');
-        const noFilesEl   = document.getElementById('noFilesNotice');
+        const queueEl    = document.getElementById('imageQueue');
+        const queueCount = document.getElementById('queueCount');
+        const noFilesEl  = document.getElementById('noFilesNotice');
 
         if (!analysisResults.length) {
             noFilesEl.classList.remove('hidden');
@@ -168,15 +177,22 @@
         const termResults = document.getElementById('termResults');
         const publishBox  = document.getElementById('publishBox');
 
+        function escapeHtml(text) {
+            return String(text || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
         function termBlock(data, filename) {
-            const room = (data.room_type || data.room || 'unknown').replace(/_/g, ' ');
+            const room    = escapeHtml((data.room_type || data.room || 'unknown').replace(/_/g, ' '));
             const quality = parseFloat((data.quality_score || data.quality) ?? 0).toFixed(1);
-            const tags = (data.tags || []).join(', ') || '—';
-            const score = parseFloat(quality);
+            const tags    = (data.tags || []).map(escapeHtml).join(', ') || '—';
+            const score   = parseFloat(quality);
             const scoreColor = score >= 8 ? 'text-green-400' : score >= 6 ? 'text-yellow-400' : 'text-red-400';
-            
+
             const insights = data.insights || {};
-            const richness = insights.furniture_richness || 'Standard';
+            const richness = escapeHtml(insights.furniture_richness || 'Standard');
 
             const action = score >= 7
                 ? `<span class="bg-green-500/10 text-green-400 px-2 py-1 rounded-md text-xs border border-green-500/20 block w-max mt-2">&gt; ACTION: CANDIDATE FOR HERO COVER</span>`
@@ -185,7 +201,7 @@
             const block = document.createElement('div');
             block.className = 'border-l-2 border-slate-700 pl-4 space-y-1 mt-6';
             block.innerHTML = `
-                <p><span class="text-slate-500">File:</span> <span class="text-slate-300">${filename}</span></p>
+                <p><span class="text-slate-500">File:</span> <span class="text-slate-300">${escapeHtml(filename)}</span></p>
                 <p><span class="text-slate-500">Room:</span> <span class="text-white font-bold capitalize">${room}</span></p>
                 <p><span class="text-slate-500">Tags:</span> <span class="text-teal-300 font-medium">${tags}</span></p>
                 <p><span class="text-slate-500">Quality:</span> <span class="${scoreColor} font-bold">${quality}/10.0</span></p>
@@ -200,10 +216,10 @@
             this.classList.add('opacity-50', 'cursor-not-allowed');
             termIdle.classList.add('hidden');
             termLoading.classList.remove('hidden');
+            termLoading.innerHTML = `<p class="text-yellow-400 animate-pulse">⏳ Processing ${analysisResults.length} image(s)...</p>`;
 
-            // Simulate processing for UX
-            await new Promise(r => setTimeout(r, 1000));
-            
+            await new Promise(r => setTimeout(r, 800));
+
             termLoading.classList.add('hidden');
             termResults.classList.remove('hidden');
             const sep = '<p class="text-slate-400">----------------------------------------</p>';
@@ -211,15 +227,15 @@
 
             analysisResults.forEach((r, i) => {
                 termBlock(r.analysis, r.name);
-                const tagEl = document.getElementById(`qtag-${i}`);
+                const tagEl  = document.getElementById(`qtag-${i}`);
                 const iconEl = document.getElementById(`qicon-${i}`);
                 const quality = parseFloat(r.analysis.quality_score || r.analysis.quality || 0);
-                const room = (r.analysis.room_type || r.analysis.room || 'unknown').replace(/_/g, ' ');
-                
+                const room    = (r.analysis.room_type || r.analysis.room || 'unknown').replace(/_/g, ' ');
+
                 tagEl.textContent = `${room.charAt(0).toUpperCase() + room.slice(1)} · Q: ${quality.toFixed(1)}`;
                 tagEl.classList.replace('text-gray-400', quality >= 7 ? 'text-[#008b9c]' : 'text-red-400');
                 iconEl.classList.remove('hidden');
-                iconEl.innerHTML = quality >= 7 
+                iconEl.innerHTML = quality >= 7
                     ? `<i data-lucide="check-circle-2" class="w-5 h-5 text-green-500"></i>`
                     : `<i data-lucide="alert-triangle" class="w-5 h-5 text-yellow-500"></i>`;
             });
@@ -228,56 +244,55 @@
             publishBox.classList.remove('hidden');
         });
 
-        // Save & Publish
-        const saveBtn = publishBox.querySelector('a');
-        saveBtn.addEventListener('click', async (e) => {
-            e.preventDefault();
-            saveBtn.classList.add('opacity-50', 'pointer-events-none');
-            saveBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Saving...`;
+        // Save & Publish — now a proper button
+        document.getElementById('publishBtn').addEventListener('click', async function () {
+            const btn = this;
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Saving...`;
             lucide.createIcons();
 
             try {
-                // Find best image for cover
-                const best = analysisResults.reduce((prev, current) => 
+                // Find best image for cover (highest quality score)
+                const best = analysisResults.reduce((prev, current) =>
                     (parseFloat(prev.analysis.quality_score || 0) > parseFloat(current.analysis.quality_score || 0)) ? prev : current
                 );
 
-                // Aggregated tags from all images
+                // Aggregate tags from all images
                 const allTags = [...new Set(analysisResults.flatMap(r => r.analysis.tags || []))];
 
                 const propertyData = {
-                    title: propTitle,
-                    location: propLocation,
-                    price: propPrice,
-                    bhk: propBhk,
-                    furnishing: propApartmentType,
-                    image: best.image_url,
+                    title:         propTitle,
+                    location:      propLocation,
+                    price:         propPrice,
+                    bhk:           propBhk,
+                    sqft:          propSqft || null,
+                    furnishing:    propApartmentType,
+                    image:         best.image_url,
                     quality_score: parseFloat(best.analysis.quality_score || best.analysis.quality || 0),
-                    room_type: best.analysis.room_type || best.analysis.room || 'unknown',
-                    tags: allTags,
-                    gallery: analysisResults.map(r => ({
-                        url: r.image_url,
-                        room: r.analysis.room_type || r.analysis.room || 'unknown',
+                    room_type:     best.analysis.room_type || best.analysis.room || 'unknown',
+                    tags:          allTags,
+                    status:        'published',
+                    gallery:       analysisResults.map(r => ({
+                        url:     r.image_url,
+                        room:    r.analysis.room_type || r.analysis.room || 'unknown',
                         quality: parseFloat(r.analysis.quality_score || r.analysis.quality || 0),
-                        tags: r.analysis.tags || []
+                        tags:    r.analysis.tags || []
                     }))
                 };
 
                 await createProperty(propertyData);
-                
+
                 // Clear session storage
-                sessionStorage.removeItem('pendingAnalysisResults');
-                sessionStorage.removeItem('propTitle');
-                sessionStorage.removeItem('propLocation');
-                sessionStorage.removeItem('propPrice');
-                sessionStorage.removeItem('propBhk');
-                sessionStorage.removeItem('propApartmentType');
-                
+                ['pendingAnalysisResults', 'propTitle', 'propLocation', 'propPrice',
+                 'propBhk', 'propApartmentType', 'propSqft', 'pendingFileNames'].forEach(k => sessionStorage.removeItem(k));
+
                 window.location.href = 'seller-dashboard.html';
             } catch (err) {
-                alert("Failed to publish: " + err.message);
-                saveBtn.classList.remove('opacity-50', 'pointer-events-none');
-                saveBtn.innerHTML = `Save & Publish Listing <i data-lucide="arrow-right" class="w-4 h-4"></i>`;
+                alert('Failed to publish: ' + err.message);
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                btn.innerHTML = `Save &amp; Publish Listing <i data-lucide="arrow-right" class="w-4 h-4"></i>`;
                 lucide.createIcons();
             }
         });

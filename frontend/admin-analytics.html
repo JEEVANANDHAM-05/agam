@@ -116,7 +116,15 @@
         lucide.createIcons();
 
         async function initAnalytics() {
+            // Admin auth guard
+            const token = localStorage.getItem('agam_token');
+            const role  = localStorage.getItem('agam_role');
+            if (!token) { window.location.href = 'login.html'; return; }
+            if (role === 'buyer')  { window.location.href = 'buyer.html'; return; }
+            if (role === 'seller') { window.location.href = 'seller-dashboard.html'; return; }
+
             await loadProfile();
+
             try {
                 const analytics = await getAdminAnalytics();
                 

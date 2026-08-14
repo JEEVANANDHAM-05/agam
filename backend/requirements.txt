@@ -10,6 +10,9 @@ python-dotenv>=1.0.0
 sqlalchemy>=2.0.0
 passlib[bcrypt]>=1.7.4
 python-jose[cryptography]>=3.3.0
+alembic>=1.13.0
+PyPDF2>=3.0.0
+
 
 # ── Image processing ──────────────────────────────────────────────────────────
 numpy>=1.26.0
@@ -34,4 +37,19 @@ matplotlib>=3.8.0
 tqdm>=4.66.0
 ftfy>=6.1.0
 regex>=2023.12.0
+
+# ── Agentic Framework & Due-Diligence Pipeline ──────────────────────────────────
+langgraph>=0.0.30
+langchain>=0.1.15
+langchain-core>=0.1.40
+langchain-ollama>=0.1.0
+langchain-groq>=0.1.0
+pydantic>=2.0.0
+instructor>=1.0.0
+pytesseract>=0.3.10
+pdf2image>=1.17.0
+arq>=0.25.0
+redis>=5.0.0
+langfuse>=2.0.0
+
 

@@ -1,37 +1,38 @@
 import os
-
 from dotenv import load_dotenv
 
-# Load .env file
 load_dotenv()
 
-# 10 Groq API Keys for rotation
-GROQ_API_KEYS = [
-    os.getenv("GROQ_API_KEY_1"),
-    os.getenv("GROQ_API_KEY_2"),
-    os.getenv("GROQ_API_KEY_3"),
-    os.getenv("GROQ_API_KEY_4"),
-    os.getenv("GROQ_API_KEY_5"),
-    os.getenv("GROQ_API_KEY_6"),
-    os.getenv("GROQ_API_KEY_7"),
-    os.getenv("GROQ_API_KEY_8"),
-    os.getenv("GROQ_API_KEY_9"),
-    os.getenv("GROQ_API_KEY_10"),
-]
+# ── Groq API Keys (rotation pool) ─────────────────────────────────────────────
+# Load up to 10 keys from environment.  Keys are tried in order; on a 429 the
+# next key in the pool is used.  At least ONE key must be present or the server
+# will refuse to start.
+_raw_keys = [os.getenv(f"GROQ_API_KEY_{i}") for i in range(1, 11)]
+GROQ_API_KEYS: list[str] = [k for k in _raw_keys if k]
 
-# Filter out None values in case some keys aren't provided
-GROQ_API_KEYS = [k for k in GROQ_API_KEYS if k]
+if not GROQ_API_KEYS:
+    raise RuntimeError(
+        "No Groq API keys found.  Set at least GROQ_API_KEY_1 in your .env file.  "
+        "See backend/.env.example for the expected variable names."
+    )
 
-CURRENT_KEY_INDEX = 0
+_current_key_index: int = 0
 
-def get_groq_key():
-    """Get the current API key."""
-    global CURRENT_KEY_INDEX
-    return GROQ_API_KEYS[CURRENT_KEY_INDEX]
 
-def rotate_groq_key():
-    """Rotate to the next API key."""
-    global CURRENT_KEY_INDEX
-    CURRENT_KEY_INDEX = (CURRENT_KEY_INDEX + 1) % len(GROQ_API_KEYS)
-    print(f"DEBUG: Rotated to Groq API Key index {CURRENT_KEY_INDEX}")
-    return GROQ_API_KEYS[CURRENT_KEY_INDEX]
+def get_groq_key() -> str:
+    return GROQ_API_KEYS[_current_key_index]
+
+
+def rotate_groq_key() -> str:
+    global _current_key_index
+    _current_key_index = (_current_key_index + 1) % len(GROQ_API_KEYS)
+    return GROQ_API_KEYS[_current_key_index]
+
+
+def has_groq_keys() -> bool:
+    return bool(GROQ_API_KEYS)
+
+
+# ── CORS ───────────────────────────────────────────────────────────────────────
+_origins_raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:5500,http://127.0.0.1:5500")
+ALLOWED_ORIGINS: list[str] = [o.strip() for o in _origins_raw.split(",") if o.strip()]

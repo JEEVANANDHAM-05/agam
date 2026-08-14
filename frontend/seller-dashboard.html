@@ -130,13 +130,28 @@
     </main>
     <script src="js/api.js"></script>
     <script>
+        async function changeStatus(propId, newStatus) {
+            try {
+                await updateProperty(propId, { status: newStatus });
+                initDashboard();
+            } catch (err) {
+                alert('Status update failed: ' + err.message);
+            }
+        }
+
         async function initDashboard() {
             try {
+                // Seller auth guard
+                const token = localStorage.getItem('agam_token');
+                const role  = localStorage.getItem('agam_role');
+                if (!token) { window.location.href = 'login.html'; return; }
+                if (role === 'admin')  { window.location.href = 'admin-dashboard.html'; return; }
+                if (role === 'buyer') { window.location.href = 'buyer.html'; return; }
                 // 1. Load User Profile
                 await loadProfile();
 
-                // 2. Load Properties
-                const data = await getProperties();
+                // 2. Load Current Seller's Own Properties via GET /properties/mine
+                const data = await getMyProperties();
                 const props = data.properties || [];
                 
                 // 3. Update Stats
@@ -146,7 +161,7 @@
                 document.getElementById('statTotalListings').textContent = props.length;
                 document.getElementById('statVerified').textContent = verifiedCount;
                 document.getElementById('statQuality').textContent = avgQuality;
-                document.getElementById('statViews').textContent = "Real-time"; // Placeholder until view tracking implemented
+                document.getElementById('statViews').textContent = "Real-time";
 
                 // 4. Update Table & Optimization Box
                 const tableBody = document.getElementById('listingsTableBody');
@@ -154,13 +169,23 @@
                 const optimizationText = document.getElementById('optimizationText');
 
                 if (props.length === 0) {
-                    tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-gray-400 font-medium">No properties found. Start by uploading one!</td></tr>`;
+                    tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-gray-400 font-medium">No properties found. <a href="seller-upload.html" class="text-[#008b9c] underline font-bold">Upload one now</a></td></tr>`;
                     optimizationBox.classList.add('hidden');
                 } else {
-                    tableBody.innerHTML = props.map(p => `
+                    tableBody.innerHTML = props.map(p => {
+                        const status = p.status || 'published';
+                        const statusColors = {
+                            'draft': 'bg-gray-100 text-gray-600 border-gray-200',
+                            'published': 'bg-green-50 text-green-700 border-green-200',
+                            'under_offer': 'bg-amber-50 text-amber-700 border-amber-200',
+                            'sold': 'bg-purple-50 text-purple-700 border-purple-200'
+                        };
+                        const statusBadge = statusColors[status] || statusColors['published'];
+
+                        return `
                         <tr class="hover:bg-gray-50 transition-colors">
                             <td class="p-4 flex items-center gap-4">
-                                <img src="${p.image}" class="w-12 h-12 rounded-lg object-cover bg-gray-100">
+                                <img src="${p.image || 'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=400&q=80'}" class="w-12 h-12 rounded-lg object-cover bg-gray-100 shrink-0">
                                 <div>
                                     <p class="font-bold text-gray-900">${p.title}</p>
                                     <p class="text-xs text-gray-500">ID: ${p.property_id || 'PRO-'+p.id}</p>
@@ -169,9 +194,15 @@
                             <td class="p-4 text-gray-600 font-medium">${p.location}</td>
                             <td class="p-4 font-bold text-[#008b9c]">${p.price}</td>
                             <td class="p-4 text-center">
-                                <span class="bg-teal-50 text-[#008b9c] border border-teal-100 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-tighter">
-                                    ${p.ai_verified ? 'Verified' : 'Pending'}
-                                </span>
+                                <div class="flex flex-col items-center gap-1">
+                                    <select onchange="changeStatus('${p.property_id || p.id}', this.value)" class="text-xs font-bold px-2 py-1 rounded-lg border ${statusBadge} cursor-pointer focus:outline-none">
+                                        <option value="draft" ${status === 'draft' ? 'selected' : ''}>DRAFT</option>
+                                        <option value="published" ${status === 'published' ? 'selected' : ''}>PUBLISHED</option>
+                                        <option value="under_offer" ${status === 'under_offer' ? 'selected' : ''}>UNDER OFFER</option>
+                                        <option value="sold" ${status === 'sold' ? 'selected' : ''}>SOLD</option>
+                                    </select>
+                                    <span class="text-[10px] text-gray-400 font-medium">${p.ai_verified ? 'AI Verified' : 'AI Pending'}</span>
+                                </div>
                             </td>
                             <td class="p-4">
                                 <div class="flex items-center gap-3">
@@ -180,7 +211,7 @@
                                         ${p.quality_score ? p.quality_score.toFixed(1) : 'N/A'}
                                     </div>
                                     <a href="3d-view.html?id=${p.property_id || p.id}" class="bg-[#0f172a] hover:bg-slate-800 text-white px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-2 transition-all shadow-sm">
-                                        <i data-lucide="box" class="w-3.5 h-3.5"></i> 3D Visualization
+                                        <i data-lucide="box" class="w-3.5 h-3.5"></i> 3D View
                                     </a>
                                     <a href="property.html?id=${p.property_id || p.id}" class="p-2 text-gray-400 hover:text-[#008b9c] transition-colors" title="View Property">
                                         <i data-lucide="external-link" class="w-4 h-4"></i>
@@ -188,7 +219,8 @@
                                 </div>
                             </td>
                         </tr>
-                    `).join('');
+                        `;
+                    }).join('');
 
                     // Show optimization box if any property has low quality
                     const lowQualityProp = props.find(p => (p.quality_score || 0) < 7);
@@ -206,7 +238,6 @@
                 console.error("Dashboard init failed:", err);
                 if (err.message === "Session expired") logout();
                 
-                // Hide loading placeholders and show error
                 const tableBody = document.getElementById('listingsTableBody');
                 if (tableBody) tableBody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-red-400 font-medium">Failed to load properties. Check your connection.</td></tr>`;
                 
@@ -215,6 +246,7 @@
         }
 
         initDashboard();
+
     </script>
 </body>
 

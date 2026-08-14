@@ -4,7 +4,10 @@
  * Backend: http://localhost:8000
  */
 
-const BASE_URL = "http://localhost:8000";
+const BASE_URL = (typeof window !== "undefined" && window.location && window.location.origin && window.location.origin.startsWith("http"))
+    ? (window.location.origin.includes("5500") ? "http://127.0.0.1:8000" : window.location.origin)
+    : "http://127.0.0.1:8000";
+
 
 // --- Authentication Utilities ---
 function getToken() {
@@ -51,7 +54,13 @@ async function register(userData) {
     });
     if (!response.ok) {
         const err = await response.json().catch(() => ({}));
-        throw new Error(err.detail || `Registration failed`);
+        let msg = "Registration failed";
+        if (typeof err.detail === "string") {
+            msg = err.detail;
+        } else if (Array.isArray(err.detail) && err.detail.length > 0) {
+            msg = err.detail.map(d => d.msg || d.detail).join("; ");
+        }
+        throw new Error(msg);
     }
     return response.json();
 }
@@ -72,10 +81,16 @@ async function login(username, password) {
         body: formData,
     });
     if (!response.ok) {
-        throw new Error(`Invalid credentials`);
+        const err = await response.json().catch(() => ({}));
+        let msg = "Invalid credentials";
+        if (typeof err.detail === "string") {
+            msg = err.detail;
+        }
+        throw new Error(msg);
     }
     return response.json();
 }
+
 
 /**
  * Upload an image file to the backend.
@@ -130,6 +145,36 @@ async function getProperties() {
     });
     if (!response.ok) {
         throw new Error(`Failed to load properties: ${response.status}`);
+    }
+    return response.json();
+}
+
+/**
+ * Fetch the current seller's own listings.
+ */
+async function getMyProperties() {
+    const response = await fetch(`${BASE_URL}/properties/mine`, {
+        headers: getAuthHeaders(false)
+    });
+    if (!response.ok) {
+        if (response.status === 401) logout();
+        throw new Error(`Failed to load seller listings: ${response.status}`);
+    }
+    return response.json();
+}
+
+/**
+ * Update a property's details or status (e.g. draft -> published).
+ */
+async function updateProperty(propertyId, updates) {
+    const response = await fetch(`${BASE_URL}/properties/${propertyId}`, {
+        method: "PATCH",
+        headers: getAuthHeaders(false),
+        body: JSON.stringify(updates)
+    });
+    if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.detail || `Failed to update property: ${response.status}`);
     }
     return response.json();
 }
@@ -285,3 +330,103 @@ async function getPropertyById(propId) {
     if (!response.ok) throw new Error("Property not found");
     return response.json();
 }
+
+// --- Real Buyer-Seller Messaging Helpers ---
+
+async function sendMessage(messageData) {
+    const response = await fetch(`${BASE_URL}/messages/`, {
+        method: "POST",
+        headers: getAuthHeaders(false),
+        body: JSON.stringify(messageData),
+    });
+    if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.detail || "Failed to send message");
+    }
+    return response.json();
+}
+
+async function getPropertyMessages(propertyId) {
+    const response = await fetch(`${BASE_URL}/messages/property/${propertyId}`, {
+        headers: getAuthHeaders(false),
+    });
+    if (!response.ok) {
+        throw new Error("Failed to load property messages");
+    }
+    return response.json();
+}
+
+async function getUserInbox() {
+    const response = await fetch(`${BASE_URL}/messages/inbox`, {
+        headers: getAuthHeaders(false),
+    });
+    if (!response.ok) {
+        throw new Error("Failed to load inbox");
+    }
+    return response.json();
+}
+
+async function markMessageRead(messageId) {
+    const response = await fetch(`${BASE_URL}/messages/${messageId}/read`, {
+        method: "PATCH",
+        headers: getAuthHeaders(false),
+    });
+    if (!response.ok) {
+        throw new Error("Failed to mark message read");
+    }
+    return response.json();
+}
+
+// --- AI Due-Diligence & Document Helpers ---
+
+async function uploadDocument(file, propertyId, docType = "inspection_report") {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("property_id", propertyId);
+    formData.append("doc_type", docType);
+
+    const response = await fetch(`${BASE_URL}/documents/upload`, {
+        method: "POST",
+        headers: getAuthHeaders(true),
+        body: formData,
+    });
+    if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.detail || "Document upload failed");
+    }
+    return response.json();
+}
+
+async function analyzeDocument(docId) {
+    const response = await fetch(`${BASE_URL}/documents/${docId}/analyze`, {
+        method: "POST",
+        headers: getAuthHeaders(false),
+    });
+    if (!response.ok) {
+        const err = await response.json().catch(() => ({}));
+        throw new Error(err.detail || "Document AI analysis failed");
+    }
+    return response.json();
+}
+
+async function getPropertyDocuments(propertyId) {
+    const response = await fetch(`${BASE_URL}/documents/property/${propertyId}`, {
+        headers: getAuthHeaders(false),
+    });
+    if (!response.ok) {
+        throw new Error("Failed to fetch property documents");
+    }
+    return response.json();
+}
+
+async function getDueDiligenceSynthesis(propertyId) {
+    const response = await fetch(`${BASE_URL}/documents/property/${propertyId}/synthesis`, {
+        headers: getAuthHeaders(false),
+    });
+    if (!response.ok) {
+        throw new Error("Failed to fetch due-diligence synthesis");
+    }
+    return response.json();
+}
+
+

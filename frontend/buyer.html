@@ -43,9 +43,9 @@
                 </div>
             </div>
             <div class="flex items-center gap-4">
-                <div
+                <div id="navUserAvatar"
                     class="w-8 h-8 rounded-full bg-[#008b9c] text-white flex items-center justify-center font-bold text-sm">
-                    J</div>
+                    ?</div>
                 <button onclick="logout()" class="flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-red-600 transition-colors">
                     <i data-lucide="log-out" class="w-4 h-4"></i> 
                     <span class="hidden sm:inline">Logout</span>
@@ -256,6 +256,29 @@
 
     <script>
         lucide.createIcons();
+
+        // --- AUTH GUARD: buyers and unauthenticated users only ---
+        (function() {
+            const role = localStorage.getItem('agam_role');
+            if (role === 'admin') { window.location.href = 'admin-dashboard.html'; return; }
+            if (role === 'seller') { window.location.href = 'seller-dashboard.html'; return; }
+            // Not logged in = allowed (public browsing). Profile loaded below for logged-in users.
+        })();
+
+        // Load user profile to populate the avatar
+        (async function() {
+            try {
+                const user = await getCurrentUser();
+                const avatar = document.getElementById('navUserAvatar');
+                if (avatar && user && user.username) {
+                    avatar.textContent = user.username.substring(0, 2).toUpperCase();
+                }
+            } catch (_) {
+                // Not logged in — that's fine for public browsing
+                const avatar = document.getElementById('navUserAvatar');
+                if (avatar) avatar.textContent = '?';
+            }
+        })();
 
         // --- GRID LOGIC ---
         const searchInput = document.getElementById('searchInput');
@@ -610,12 +633,14 @@
                         <div class="w-7 h-7 rounded-full bg-[#008b9c] flex items-center justify-center shrink-0 mt-1">
                             <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
                         </div>
-                        <div class="bg-white border border-gray-100 p-3 rounded-2xl rounded-tl-none shadow-sm text-gray-700 font-medium leading-relaxed">
-                            ${data.reply}
-                        </div>
+                        <div class="bg-white border border-gray-100 p-3 rounded-2xl rounded-tl-none shadow-sm text-gray-700 font-medium leading-relaxed whitespace-pre-wrap"></div>
                     </div>
                 `;
-                messagesContainer.insertAdjacentHTML('beforeend', botMsgHTML);
+                const botMsgEl = document.createElement('div');
+                botMsgEl.innerHTML = botMsgHTML;
+                // Use textContent to set reply safely (prevents XSS)
+                botMsgEl.querySelector('.whitespace-pre-wrap').textContent = data.reply;
+                messagesContainer.appendChild(botMsgEl);
                 lucide.createIcons();
                 messagesContainer.scrollTop = messagesContainer.scrollHeight;
             } catch (err) {

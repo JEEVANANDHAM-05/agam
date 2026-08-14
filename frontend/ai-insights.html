@@ -75,6 +75,12 @@
     <script>
         async function initInsights() {
             try {
+                // Seller auth guard
+                const token = localStorage.getItem('agam_token');
+                const role  = localStorage.getItem('agam_role');
+                if (!token) { window.location.href = 'login.html'; return; }
+                if (role === 'admin')  { window.location.href = 'admin-dashboard.html'; return; }
+                if (role === 'buyer') { window.location.href = 'buyer.html'; return; }
                 await loadProfile();
                 const data = await getProperties();
                 const props = data.properties || [];
